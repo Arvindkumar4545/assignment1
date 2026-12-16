@@ -119,6 +119,18 @@ npm run dev
 
 The application listens on port 3000 by default (or the `PORT` in `.env`). It only starts after connecting to MongoDB. Visit `http://localhost:3000/` for the student dashboard. The direct browser routes `http://localhost:3000/auth/register`, `http://localhost:3000/auth/login`, and `http://localhost:3000/students` work on refresh as well. Use `GET /api/health` for a JSON health check.
 
+## Deploy to Render
+
+The Express service hosts both the frontend and API, so deploy it as one Render web service. MongoDB must be hosted separately; MongoDB Atlas is one option.
+
+1. Push this repository, including `render.yaml`, to GitHub.
+2. Create a MongoDB Atlas database and database user. Configure Atlas Network Access to allow connections from Render, then copy the database connection string. Replace its database username, password, and database name as needed; URL-encode special characters in the password.
+3. In Render, choose **New → Blueprint**, connect the GitHub repository, and apply the `render.yaml` Blueprint. Supply `MONGODB_URI`, `ADMIN_NAME`, `ADMIN_EMAIL`, and a strong `ADMIN_PASSWORD` when prompted. Render generates `JWT_SECRET` for the service.
+4. Wait for the first deploy to finish and for the health check at `/api/health` to pass. Open the Render service URL to use the app.
+5. To create the initial Admin, set your local `.env` to the same Atlas `MONGODB_URI`, `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` values used by Render, and copy the service's `JWT_SECRET` into it. Make sure Atlas allows your computer to connect, then run `npm run seed:admin` locally once. The command refuses to change an existing account's role. Keep `.env` private and remove any temporary Atlas network-access rule for your computer when finished.
+
+The Blueprint uses Render's free web-service plan, which may spin down after inactivity and take longer to respond to the first request. The app and its database will be publicly reachable; use a strong unique Admin password and restrict the Atlas network access as much as your Render plan and networking setup allow. Never commit `.env` or paste secrets into source files.
+
 ## Student dashboard
 
 Open `http://localhost:3000/auth/login` or `http://localhost:3000/` in your browser. Sign in with the Admin account created by `npm run seed:admin`, or visit `http://localhost:3000/auth/register` to register a Student. After signing in, the dashboard is available at `http://localhost:3000/students`. Click a student's details icon to open the direct student page at `/students/:id`. The dashboard fetches real records and summary statistics from your MongoDB database through the authenticated Express API.
