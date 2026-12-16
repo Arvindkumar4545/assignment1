@@ -9,6 +9,7 @@ const Student = require('../models/Student');
 const User = require('../models/User');
 
 process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters';
+process.env.ADMIN_SETUP_SECRET = 'test-admin-setup-secret-with-at-least-thirty-two-characters';
 
 let mongoServer;
 let adminToken;
@@ -50,6 +51,7 @@ test('serves the dashboard at the root and all direct frontend routes', async (t
   for (const route of [
     '/auth/register',
     '/auth/login',
+    '/admin/setup',
     '/students',
     '/students/507f1f77bcf86cd799439011'
   ]) {
@@ -68,6 +70,11 @@ test('keeps API registration and login routes separate from browser pages', asyn
   assert.match(registrationPage.text, /id="auth-form"/);
   assert.match(registrationPage.text, /id="auth-name"/);
   assert.match(registrationPage.text, /src="\/app\.js"/);
+
+  const adminSetupPage = await request(app).get('/admin/setup');
+  assert.equal(adminSetupPage.status, 200);
+  assert.match(adminSetupPage.text, /id="admin-setup-form"/);
+  assert.match(adminSetupPage.text, /Private setup secret/);
 
   const apiRegistration = await request(app).post('/api/auth/register').send({
     name: 'Route Check Student',
@@ -130,6 +137,65 @@ test('authentication registration, duplicate email, and login', async (t) => {
       .set('Content-Type', 'application/json')
       .send('{"name":');
     assert.equal(invalidJson.status, 400);
+  });
+
+  await t.test('creates the first Admin only with the private setup secret', async () => {
+    const setupSecret = process.env.ADMIN_SETUP_SECRET;
+    delete process.env.ADMIN_SETUP_SECRET;
+    const disabled = await request(app)
+      .post('/api/auth/admin-setup')
+      .send({
+        name: 'Initial Admin',
+        email: 'initial-admin@example.com',
+        password: 'initial-admin-password-123',
+        setupSecret
+      });
+    process.env.ADMIN_SETUP_SECRET = setupSecret;
+    assert.equal(disabled.status, 503);
+
+    const wrongSecret = await request(app)
+      .post('/api/auth/admin-setup')
+      .send({
+        name: 'Initial Admin',
+        email: 'initial-admin@example.com',
+        password: 'initial-admin-password-123',
+        setupSecret: 'incorrect-secret'
+      });
+    assert.equal(wrongSecret.status, 403);
+    assert.equal(await User.countDocuments({ role: 'Admin' }), 0);
+
+    const shortPassword = await request(app)
+      .post('/api/auth/admin-setup')
+      .send({
+        name: 'Initial Admin',
+        email: 'initial-admin@example.com',
+        password: 'short-pass',
+        setupSecret: process.env.ADMIN_SETUP_SECRET
+      });
+    assert.equal(shortPassword.status, 400);
+
+    const setup = await request(app)
+      .post('/api/auth/admin-setup')
+      .send({
+        name: 'Initial Admin',
+        email: 'initial-admin@example.com',
+        password: 'initial-admin-password-123',
+        setupSecret: process.env.ADMIN_SETUP_SECRET
+      });
+    assert.equal(setup.status, 201);
+    assert.equal(setup.body.user.role, 'Admin');
+    assert.equal(typeof setup.body.token, 'string');
+
+    const secondSetup = await request(app)
+      .post('/api/auth/admin-setup')
+      .send({
+        name: 'Another Admin',
+        email: 'another-admin@example.com',
+        password: 'another-admin-password-123',
+        setupSecret: process.env.ADMIN_SETUP_SECRET
+      });
+    assert.equal(secondSetup.status, 409);
+    assert.equal(await User.countDocuments({ role: 'Admin' }), 1);
   });
 
   await t.test('creates the first Admin securely and does not change an existing role', async () => {

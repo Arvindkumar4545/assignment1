@@ -33,7 +33,7 @@
           <button id="auth-submit" class="button button-primary button-wide" type="submit">Sign in</button>
         </form>
         <p class="auth-switch"><span id="auth-switch-prompt">New here?</span> <button id="auth-switch" class="text-button" type="button">Create a student account</button></p>
-        <p class="auth-footnote">Admins can sign in with their seeded college account.</p>
+        <p class="auth-footnote">Admins can sign in with their college account. <a class="text-button" href="/admin/setup">Set up the initial Admin</a></p>
       </section>
       <aside class="auth-art" aria-label="CampusFlow student dashboard">
         <div class="art-orb art-orb-one"></div>
@@ -49,6 +49,39 @@
           </div>
         </div>
         <span class="art-caption">STUDENT MANAGEMENT SYSTEM · ASSIGNMENT 1</span>
+      </aside>
+    </main>
+
+    <main id="admin-setup-screen" class="auth-screen" hidden>
+      <section class="auth-card" aria-labelledby="admin-setup-heading">
+        <a class="brand auth-brand" href="/" aria-label="CampusFlow home">
+          <span class="brand-mark" aria-hidden="true">C</span>
+          <span>campus<span class="brand-light">flow</span></span>
+        </a>
+        <span class="eyebrow">INITIAL ADMIN SETUP</span>
+        <h1 id="admin-setup-heading">Create the first Admin</h1>
+        <p class="muted">This setup is available only once and requires the private setup secret configured by the service owner.</p>
+        <div id="admin-setup-message" class="form-message" role="alert" hidden></div>
+        <form id="admin-setup-form">
+          <label class="form-label">Full name<input class="input" name="name" type="text" autocomplete="name" minlength="2" maxlength="100" placeholder="Your name" required></label>
+          <label class="form-label">Email address<input class="input" name="email" type="email" autocomplete="email" placeholder="admin@college.edu" required></label>
+          <label class="form-label">Admin password<input class="input" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="At least 12 characters" required></label>
+          <label class="form-label">Confirm password<input class="input" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Enter the password again" required></label>
+          <label class="form-label">Private setup secret<input class="input" name="setupSecret" type="password" autocomplete="off" minlength="32" maxlength="256" placeholder="Provided privately by the service owner" required></label>
+          <button id="admin-setup-submit" class="button button-primary button-wide" type="submit">Create Admin account</button>
+        </form>
+        <p class="auth-switch"><a class="text-button" href="/auth/login">Back to sign in</a></p>
+        <p class="auth-footnote">Never share the setup secret. The server refuses further Admin creation after setup.</p>
+      </section>
+      <aside class="auth-art" aria-label="CampusFlow administrator setup">
+        <div class="art-orb art-orb-one"></div>
+        <div class="art-orb art-orb-two"></div>
+        <div class="art-content">
+          <span class="art-tag">SECURE ADMINISTRATION</span>
+          <h2>One trusted Admin.<br><span>Your campus, organized.</span></h2>
+          <p>Use this one-time setup to create the account that manages student records.</p>
+        </div>
+        <span class="art-caption">CAMPUSFLOW · INITIAL ADMIN SETUP</span>
       </aside>
     </main>
 

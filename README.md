@@ -30,6 +30,7 @@ student-management-system/
 │   ├── errorMiddleware.js
 │   └── roleMiddleware.js
 ├── models/
+│   ├── AdminSetupLock.js
 │   ├── Student.js
 │   └── User.js
 ├── public/
@@ -76,6 +77,9 @@ Install Node.js 20 or newer and have access to a MongoDB server, either locally 
    JWT_SECRET=put-a-private-random-secret-of-at-least-32-characters-here
    JWT_EXPIRES_IN=1d
 
+   # Use a private random value of at least 32 characters for one-time browser setup.
+   ADMIN_SETUP_SECRET=replace-with-a-private-random-secret-at-least-32-characters
+
    ADMIN_NAME=System Administrator
    ADMIN_EMAIL=admin@example.com
    ADMIN_PASSWORD=use-a-unique-password-of-at-least-12-characters
@@ -92,6 +96,8 @@ Install Node.js 20 or newer and have access to a MongoDB server, either locally 
    ```
 
    The command requires `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `JWT_SECRET` in `.env`. Admin passwords must be at least 12 characters. The script refuses to change an existing account's role.
+
+   Alternatively, set a private `ADMIN_SETUP_SECRET` of at least 32 characters, open `/admin/setup`, and create the first Admin in the browser. The setup endpoint works only once; remove `ADMIN_SETUP_SECRET` from the environment after the account is created. Do not share or commit this secret.
 
    The provided local MongoDB URI selects the `student_management_system` database. MongoDB creates it automatically when the Admin account or the first API record is saved. You can open that database in MongoDB Compass by connecting to `mongodb://127.0.0.1:27017` and selecting `student_management_system`.
 
@@ -117,7 +123,7 @@ Or start with automatic restart during development:
 npm run dev
 ```
 
-The application listens on port 3000 by default (or the `PORT` in `.env`). It only starts after connecting to MongoDB. Visit `http://localhost:3000/` for the student dashboard. The direct browser routes `http://localhost:3000/auth/register`, `http://localhost:3000/auth/login`, and `http://localhost:3000/students` work on refresh as well. Use `GET /api/health` for a JSON health check.
+The application listens on port 3000 by default (or the `PORT` in `.env`). It only starts after connecting to MongoDB. Visit `http://localhost:3000/` for the student dashboard. The direct browser routes `http://localhost:3000/auth/register`, `http://localhost:3000/auth/login`, `http://localhost:3000/admin/setup`, and `http://localhost:3000/students` work on refresh as well. Use `GET /api/health` for a JSON health check.
 
 ## Deploy to Render
 
@@ -127,7 +133,7 @@ The Express service hosts both the frontend and API, so deploy it as one Render 
 2. Create a MongoDB Atlas database and database user. Configure Atlas Network Access to allow connections from Render, then copy the database connection string. Replace its database username, password, and database name as needed; URL-encode special characters in the password.
 3. In Render, choose **New → Blueprint**, connect the GitHub repository, and apply the `render.yaml` Blueprint. Supply `MONGODB_URI`, `ADMIN_NAME`, `ADMIN_EMAIL`, and a strong `ADMIN_PASSWORD` when prompted. Render generates `JWT_SECRET` for the service.
 4. Wait for the first deploy to finish and for the health check at `/api/health` to pass. Open the Render service URL to use the app.
-5. To create the initial Admin, set your local `.env` to the same Atlas `MONGODB_URI`, `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` values used by Render, and copy the service's `JWT_SECRET` into it. Make sure Atlas allows your computer to connect, then run `npm run seed:admin` locally once. The command refuses to change an existing account's role. Keep `.env` private and remove any temporary Atlas network-access rule for your computer when finished.
+5. To create the initial Admin in the browser, set a unique `ADMIN_SETUP_SECRET` of at least 32 characters in the Render environment, open `https://<your-service>.onrender.com/admin/setup`, and use the secret to create the account. Remove `ADMIN_SETUP_SECRET` from Render after setup. Alternatively, create it with the private `npm run seed:admin` script using the service's Atlas URI and `JWT_SECRET`. The script refuses to change an existing account's role.
 
 The Blueprint uses Render's free web-service plan, which may spin down after inactivity and take longer to respond to the first request. The app and its database will be publicly reachable; use a strong unique Admin password and restrict the Atlas network access as much as your Render plan and networking setup allow. Never commit `.env` or paste secrets into source files.
 
@@ -146,7 +152,7 @@ The city and department dropdowns are populated with distinct values from your d
 
 ## Authentication and roles
 
-The browser registration and sign-in pages are `/auth/register` and `/auth/login`. Their forms send credentials to `POST /api/auth/register` and `POST /api/auth/login`. Public registration always assigns the `Student` role and ignores any requested role. Passwords are hashed with bcrypt before storage. Successful sign-in opens `/students`.
+The browser registration and sign-in pages are `/auth/register` and `/auth/login`. Their forms send credentials to `POST /api/auth/register` and `POST /api/auth/login`. Public registration always assigns the `Student` role and ignores any requested role. The initial Admin can be created once at `/admin/setup` when `ADMIN_SETUP_SECRET` is configured; the endpoint closes after an Admin exists. Passwords are hashed with bcrypt before storage. Successful sign-in opens `/students`.
 
 For student endpoints, include this HTTP header:
 
@@ -157,7 +163,7 @@ Authorization: Bearer YOUR_JWT_TOKEN
 - **Admin:** Can create, view, update, and delete student records.
 - **Student:** Can view the list and individual records, but cannot create, update, or delete them. Admin-only actions return HTTP `403`.
 
-The Admin account is created through the private seed script rather than public registration. Keep the JWT secret and Admin password private.
+The Admin account is created through the one-time secret-protected setup page or the private seed script rather than public registration. Keep the setup secret, JWT secret, and Admin password private.
 
 ## API endpoints
 
@@ -166,10 +172,12 @@ The Admin account is created through the private seed script rather than public 
 | `GET` | `/` | Public | Open the student dashboard or sign-in page |
 | `GET` | `/auth/register` | Public | Open the Student registration form |
 | `GET` | `/auth/login` | Public | Open the sign-in form |
+| `GET` | `/admin/setup` | Public, one-time | Open the initial Admin setup form |
 | `GET` | `/students` | Signed-in user | Open the student dashboard |
 | `GET` | `/students/:id` | Signed-in user | Open one student's details in the dashboard |
 | `POST` | `/api/auth/register` | Public | Register a Student |
 | `POST` | `/api/auth/login` | Public | Log in and receive a JWT |
+| `POST` | `/api/auth/admin-setup` | One-time setup secret | Create the first Admin account |
 | `GET` | `/api/health` | Public | Check that the API is running |
 | `GET` | `/api/students/stats` | Admin or Student | Get live database summary statistics and filter options |
 | `POST` | `/api/students` | Admin | Add a student |

@@ -22,7 +22,7 @@ app.use('/api/students', studentRoutes);
 
 const frontendPath = path.join(__dirname, 'public', 'index.html');
 app.get(
-  ['/auth/register', '/auth/login', '/students', '/students/:id'],
+  ['/auth/register', '/auth/login', '/admin/setup', '/students', '/students/:id'],
   (req, res) => res.sendFile(frontendPath)
 );
 app.use(express.static(path.join(__dirname, 'public')));

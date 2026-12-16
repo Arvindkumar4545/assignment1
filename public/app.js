@@ -10,6 +10,10 @@ const authSubmit = document.querySelector('#auth-submit');
 const authSwitchPrompt = document.querySelector('#auth-switch-prompt');
 const authSwitch = document.querySelector('#auth-switch');
 const authMessage = document.querySelector('#auth-message');
+const adminSetupScreen = document.querySelector('#admin-setup-screen');
+const adminSetupForm = document.querySelector('#admin-setup-form');
+const adminSetupMessage = document.querySelector('#admin-setup-message');
+const adminSetupSubmit = document.querySelector('#admin-setup-submit');
 const dashboardMessage = document.querySelector('#dashboard-message');
 const studentRows = document.querySelector('#student-rows');
 const filterForm = document.querySelector('#filter-form');
@@ -106,6 +110,7 @@ function showLogin(message = '') {
   sessionStorage.removeItem('campusflow-token');
   sessionStorage.removeItem('campusflow-user');
   currentUser = null;
+  adminSetupScreen.hidden = true;
   if (window.location.pathname !== '/auth/login') {
     window.history.replaceState({}, '', '/auth/login');
   }
@@ -141,6 +146,7 @@ function setAuthMode(register) {
 function openDashboard(user) {
   currentUser = user;
   authScreen.hidden = true;
+  adminSetupScreen.hidden = true;
   dashboard.hidden = false;
   dashboardMessage.hidden = true;
 
@@ -164,9 +170,18 @@ function navigateTo(path, replace = false) {
 }
 
 function showAuthPage(register) {
+  adminSetupScreen.hidden = true;
   authScreen.hidden = false;
   dashboard.hidden = true;
   setAuthMode(register);
+}
+
+function showAdminSetup() {
+  authScreen.hidden = true;
+  dashboard.hidden = true;
+  adminSetupScreen.hidden = false;
+  adminSetupForm.reset();
+  hideFormMessage(adminSetupMessage);
 }
 
 function getSavedUser() {
@@ -205,6 +220,11 @@ function renderAppRoute() {
 
   if (pathname === '/auth/login') {
     showAuthPage(false);
+    return;
+  }
+
+  if (pathname === '/admin/setup') {
+    showAdminSetup();
     return;
   }
 
@@ -273,6 +293,37 @@ async function handleAuthentication(event) {
   } finally {
     authSubmit.disabled = false;
     authSubmit.textContent = isRegisterMode ? 'Create account' : 'Sign in';
+  }
+}
+
+async function handleAdminSetup(event) {
+  event.preventDefault();
+  hideFormMessage(adminSetupMessage);
+
+  const formData = Object.fromEntries(new FormData(adminSetupForm).entries());
+  if (formData.password !== formData.confirmPassword) {
+    showFormMessage(adminSetupMessage, 'The passwords do not match.');
+    return;
+  }
+
+  const { confirmPassword, ...body } = formData;
+  const previousLabel = 'Create Admin account';
+  adminSetupSubmit.dataset.originalText = previousLabel;
+  setLoading(adminSetupSubmit, true, 'Creating account…');
+
+  try {
+    const result = await apiRequest('/api/auth/admin-setup', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    sessionStorage.setItem('campusflow-token', result.token);
+    sessionStorage.setItem('campusflow-user', JSON.stringify(result.user));
+    navigateTo('/students');
+  } catch (error) {
+    showFormMessage(adminSetupMessage, error.message);
+  } finally {
+    adminSetupSubmit.disabled = false;
+    adminSetupSubmit.textContent = previousLabel;
   }
 }
 
@@ -647,6 +698,7 @@ document.querySelector('#logout-button').addEventListener('click', () => {
   sessionStorage.removeItem('campusflow-user');
   navigateTo('/auth/login');
 });
+adminSetupForm.addEventListener('submit', handleAdminSetup);
 document.querySelector('#add-student-button').addEventListener('click', () => openStudentDialog());
 document.querySelector('#sidebar-students').addEventListener('click', () => {
   navigateTo('/students');
