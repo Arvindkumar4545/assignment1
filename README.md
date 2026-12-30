@@ -2,6 +2,10 @@
 
 A full-stack student management application with a responsive browser dashboard and a beginner-friendly REST API. It uses MongoDB to store student records and JSON Web Tokens (JWTs) to protect student endpoints.
 
+## Live deployment
+
+The deployed application is available at https://student-management-system-n7rn.onrender.com.
+
 ## Objective
 
 The project demonstrates frontend-to-backend requests, authentication, password hashing, role-based access, MongoDB CRUD operations, search, filtering, sorting, and pagination.
