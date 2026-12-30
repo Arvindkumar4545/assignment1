@@ -134,6 +134,61 @@ async function setupAdmin(req, res, next) {
   }
 }
 
+async function resetAdmin(req, res, next) {
+  try {
+    const setupSecret = process.env.ADMIN_SETUP_SECRET;
+    if (!setupSecret || setupSecret.length < 32) {
+      return res.status(503).json({ message: 'Temporary Admin reset is not configured.' });
+    }
+
+    const providedSecret = typeof req.body.setupSecret === 'string'
+      ? Buffer.from(req.body.setupSecret)
+      : Buffer.alloc(0);
+    const expectedSecret = Buffer.from(setupSecret);
+    if (
+      providedSecret.length !== expectedSecret.length ||
+      !timingSafeEqual(providedSecret, expectedSecret)
+    ) {
+      return res.status(403).json({ message: 'The Admin setup secret is incorrect.' });
+    }
+
+    const result = readRegistrationData(req.body, 12);
+    if (result.error) {
+      return res.status(400).json({ message: result.error });
+    }
+
+    const email = result.data.email.toLowerCase();
+    const existingAdmin = await User.findOne({ role: 'Admin' });
+    const emailOwner = await User.findOne({ email });
+
+    if (existingAdmin && emailOwner && emailOwner._id.toString() !== existingAdmin._id.toString()) {
+      return res.status(409).json({ message: 'That email belongs to another account.' });
+    }
+
+    let admin = existingAdmin;
+    if (!admin) {
+      admin = new User({ ...result.data, role: 'Admin' });
+    } else {
+      admin.name = result.data.name;
+      admin.email = email;
+      admin.password = result.data.password;
+    }
+
+    await admin.save();
+    return res.status(200).json({
+      message: 'Admin credentials reset.',
+      user: {
+        id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role
+      }
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function login(req, res, next) {
   try {
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -163,4 +218,4 @@ async function login(req, res, next) {
   }
 }
 
-module.exports = { register, login, setupAdmin };
+module.exports = { register, login, setupAdmin, resetAdmin };
